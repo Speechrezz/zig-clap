@@ -38,6 +38,10 @@ pub fn Gui(comptime config: Config) type {
             const width, const height = self.gui.getSize();
 
             // TODO: Put a mutex around this?
+            // TODO: Joe says if a window class is already registered and the same one is attempted
+            // to be registered again, then the function will fail and do nothing.
+            // TL;DR: There is no need to have a global count tracking the number of windows, as Windows
+            // will do this automatically
             if (global_open_gui_count == 0) {
                 // Register the window class.
                 var window_class = std.mem.zeroes(c.WNDCLASSA);
@@ -90,6 +94,8 @@ pub fn Gui(comptime config: Config) type {
             allocator.free(self.bits);
             allocator.destroy(self);
 
+            // TODO: `UnregisterClassA` will only succeed if all windows have already been closed,
+            // so no need to track number of open windows, just unregister every time.
             global_open_gui_count -= 1;
             if (global_open_gui_count == 0) {
                 _ = c.UnregisterClassA(config.descriptor.id, null);

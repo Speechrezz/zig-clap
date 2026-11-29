@@ -7,6 +7,7 @@ const audio = @import("../audio/audio.zig");
 const logging = @import("../logging/logging.zig");
 const midi = @import("../midi/midi.zig");
 const state = @import("../state/state.zig");
+const Host = @import("../core/Host.zig");
 
 const AudioParam = audio.AudioParam;
 const BinaryStreamOut = state.BinaryStreamOut;
@@ -33,6 +34,7 @@ pub fn ClapProcessor(comptime config: Config) type {
 
         clap_plugin: c.clap_plugin_t,
         host: *const c.clap_host_t,
+        host_wrapper: Host,
 
         note_events: std.ArrayList(midi.NoteEvent),
 
@@ -57,10 +59,11 @@ pub fn ClapProcessor(comptime config: Config) type {
             self.clap_plugin = clap_plugin;
             self.clap_plugin.plugin_data = self;
             self.host = host;
+            self.host_wrapper = .init(host);
 
             self.note_events = .empty;
 
-            try self.processor.init(self.allocator, self.io);
+            try self.processor.init(self.allocator, self.io, &self.host_wrapper);
         }
 
         pub fn deinit(self: *@This()) void {

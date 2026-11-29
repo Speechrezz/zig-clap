@@ -1,5 +1,6 @@
 const std = @import("std");
 const formatting = @import("../fmt/value_formatting.zig");
+const Host = @import("../core/Host.zig");
 
 const AudioParam = @This();
 
@@ -39,6 +40,8 @@ dirty_from_audio: std.atomic.Value(bool) = .init(false), // Value was changed on
 gesture_started: std.atomic.Value(bool) = .init(false),
 gesture_ended: std.atomic.Value(bool) = .init(false),
 
+host: *const Host,
+
 ptr: *anyopaque,
 vtable: *const VTable,
 
@@ -59,8 +62,18 @@ pub fn setNormalizedValue(self: *@This(), value: f64) void {
     self.setNormalizedValueUnchecked(clamped);
 }
 
+pub fn setNormalizedValueNotifyingHost(self: *@This(), value: f64) void {
+    self.setNormalizedValue(value);
+    self.markDirtyFromMain();
+    _ = self.host.requestFlushParams();
+}
+
 pub fn setValue(self: *@This(), value: f64) void {
     self.setNormalizedValue(self.toNormalized(value));
+}
+
+pub fn setValueNotifyingHost(self: *@This(), value: f64) void {
+    self.setNormalizedValueNotifyingHost(self.toNormalized(value));
 }
 
 pub fn getNormalizedValue(self: *const @This()) f64 {
@@ -111,6 +124,7 @@ pub fn consumeDirtyFromAudio(self: *@This()) bool {
 
 pub fn startGesture(self: *@This()) void {
     self.gesture_started.store(true, .release);
+    _ = self.host.requestFlushParams();
 }
 
 pub fn consumeGestureStarted(self: *@This()) bool {
@@ -122,6 +136,7 @@ pub fn consumeGestureStarted(self: *@This()) bool {
 
 pub fn endGesture(self: *@This()) void {
     self.gesture_ended.store(true, .release);
+    _ = self.host.requestFlushParams();
 }
 
 pub fn consumeGestureEnded(self: *@This()) bool {
@@ -149,7 +164,7 @@ pub fn Float(comptime spec: struct {
 
         param: AudioParam,
 
-        pub fn init(self: *@This()) void {
+        pub fn init(self: *@This(), host: *const Host) void {
             self.* = .{
                 .param = .{
                     .name = spec.name,
@@ -158,6 +173,7 @@ pub fn Float(comptime spec: struct {
                     .default_value = spec.default_value,
                     .default_value_norm = default_value_norm,
                     .normalized_value = .init(default_value_norm),
+                    .host = host,
                     .ptr = self,
                     .vtable = &.{
                         .toNormalized = toNormalizedErased,
@@ -234,5 +250,5 @@ test "Float" {
         .default_value = 50.0,
     }) = undefined;
 
-    param1.init();
+    param1.init(undefined);
 }
