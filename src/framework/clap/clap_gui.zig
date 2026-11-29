@@ -10,8 +10,6 @@ pub fn ClapGui(comptime config: Config) type {
         host: *const c.clap_host_t,
         processor: *config.PluginProcessor,
 
-        host_params: ?*const c.clap_host_params_t = null,
-
         width: u32 = 300,
         height: u32 = 200,
 
@@ -36,7 +34,6 @@ pub fn ClapGui(comptime config: Config) type {
                 .io = io,
                 .host = host,
                 .processor = processor,
-                .host_params = @ptrCast(@alignCast(host.get_extension.?(host, &c.CLAP_EXT_PARAMS))),
             };
         }
 
@@ -68,54 +65,39 @@ pub fn ClapGui(comptime config: Config) type {
             return .{ self.width, self.height };
         }
 
-        fn requestHostFlush(self: *@This()) void {
-            if (self.host_params) |host_params| {
-                if (host_params.request_flush) |request_flush| {
-                    request_flush(self.host);
-                }
-            }
-        }
-
         pub fn handleMouseMove(self: *@This(), x: i32, y: i32) void {
             _ = y;
             if (self.mouse_dragging) {
-                const volume_parm = &self.processor.params.values.volume;
+                const volume_parm = &self.processor.params.values.volume.param;
 
                 var new_value = @as(f64, @floatFromInt(x - self.mouse_anchor_x)) * 0.01;
                 new_value = std.math.clamp(self.param_value_anchor + new_value, 0.0, 1.0);
 
-                volume_parm.setNormalizedValue(new_value);
-                volume_parm.param.markDirtyFromMain();
-
-                self.requestHostFlush();
+                volume_parm.setNormalizedValueNotifyingHost(new_value);
             }
         }
 
         pub fn handleMouseDown(self: *@This(), x: i32, y: i32) void {
-            const volume_parm = &self.processor.params.values.volume;
+            const volume_parm = &self.processor.params.values.volume.param;
 
             if (x >= slider_x and x < slider_right and y >= slider_y and y < slider_bottom) {
                 self.mouse_dragging = true;
-                self.dragging_param = volume_parm.param.id;
+                self.dragging_param = volume_parm.id;
                 self.mouse_anchor_x = x;
                 self.mouse_anchor_y = y;
                 self.param_value_anchor = volume_parm.getNormalizedValue();
 
-                volume_parm.param.startGesture();
-
-                self.requestHostFlush();
+                volume_parm.startGesture();
             }
         }
 
         pub fn handleMouseUp(self: *@This()) void {
-            const volume_parm = &self.processor.params.values.volume;
+            const volume_parm = &self.processor.params.values.volume.param;
 
             if (self.mouse_dragging) {
                 self.mouse_dragging = false;
 
-                volume_parm.param.endGesture();
-
-                self.requestHostFlush();
+                volume_parm.endGesture();
             }
         }
 

@@ -59,12 +59,10 @@ const Params = framework.audio.AudioParamContainer(struct {
 params: Params = undefined,
 synth: SynthProcessor(SineVoice, .{}) = undefined,
 
-pub fn init(self: *@This(), allocator: std.mem.Allocator, _: std.Io) !void {
-    _ = allocator;
-
+pub fn init(self: *@This(), _: std.mem.Allocator, _: std.Io, host: *const framework.core.Host) !void {
     self.* = .{};
 
-    self.params.init();
+    self.params.init(host);
     self.synth.init(.{});
 }
 

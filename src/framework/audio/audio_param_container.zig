@@ -1,6 +1,7 @@
 const std = @import("std");
 const AudioParam = @import("AudioParam.zig");
 const state = @import("../state/state.zig");
+const Host = @import("../core/Host.zig");
 
 fn sortIndicesByVersion(
     comptime Schema: type,
@@ -52,10 +53,10 @@ pub fn AudioParamContainer(comptime Schema: type) type {
         // Type-erased parameters
         erased: [count]*AudioParam,
 
-        pub fn init(self: *@This()) void {
+        pub fn init(self: *@This(), host: *const Host) void {
             inline for (field_names) |name| {
                 const param = &@field(self.values, name);
-                param.init();
+                param.init(host);
             }
 
             // Populate the erased array in sorted order.
@@ -124,7 +125,7 @@ test {
     });
 
     var params: Params = undefined;
-    params.init();
+    params.init(undefined);
 
     _ = params.values.volume;
     _ = params.values.frequency;
