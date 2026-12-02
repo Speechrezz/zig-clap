@@ -16,7 +16,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
 
-    translator.addIncludePath(b.path("libraries"));
+    translator.addIncludePath(b.path("libraries/clap"));
 
     // ---Framework---
 
@@ -30,6 +30,8 @@ pub fn build(b: *std.Build) void {
         framework_mod.linkSystemLibrary("user32", .{});
         framework_mod.linkSystemLibrary("gdi32", .{});
     }
+
+    addWebView(b, framework_mod, target, &translator);
 
     framework_mod.addImport("c", translator.mod);
 
@@ -96,4 +98,49 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run tests");
     test_step.dependOn(&run_framework_tests.step);
     test_step.dependOn(&run_exe_tests.step);
+}
+
+fn addWebView(
+    b: *std.Build,
+    framework_mod: *std.Build.Module,
+    target: std.Build.ResolvedTarget,
+    translator: *const Translator,
+) void {
+    const webview = b.dependency("webview", .{});
+
+    translator.addIncludePath(
+        webview.path("core/include"),
+    );
+
+    framework_mod.addIncludePath(
+        webview.path("core/include"),
+    );
+
+    framework_mod.addCSourceFile(.{
+        .file = webview.path("core/src/webview.cc"),
+        .flags = &.{
+            "-std=c++14",
+        },
+    });
+
+    framework_mod.addCMacro("WEBVIEW_STATIC", "1");
+
+    framework_mod.link_libc = true;
+    framework_mod.link_libcpp = true;
+
+    switch (target.result.os.tag) {
+        .windows => {
+            framework_mod.addIncludePath(
+                b.path("libraries/WebView2"),
+            );
+
+            framework_mod.linkSystemLibrary("advapi32", .{});
+            framework_mod.linkSystemLibrary("ole32", .{});
+            framework_mod.linkSystemLibrary("shell32", .{});
+            framework_mod.linkSystemLibrary("shlwapi", .{});
+            framework_mod.linkSystemLibrary("user32", .{});
+            framework_mod.linkSystemLibrary("version", .{});
+        },
+        else => {},
+    }
 }

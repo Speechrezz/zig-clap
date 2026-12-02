@@ -10,8 +10,8 @@ pub fn ClapGui(comptime config: Config) type {
         host: *const c.clap_host_t,
         processor: *config.PluginProcessor,
 
-        width: u32 = 300,
-        height: u32 = 200,
+        width: u32 = 600,
+        height: u32 = 400,
 
         mouse_dragging: bool = false,
         dragging_param: u32 = undefined,

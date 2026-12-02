@@ -3,6 +3,9 @@ const windows = std.os.windows;
 const c = @import("c");
 const Config = @import("../Config.zig");
 
+const logging = @import("../../logging/logging.zig");
+const Webview = @import("../../core/webview/Webview.zig");
+
 fn getXFromLParam(lparam: c.LPARAM) i32 {
     const raw: usize = @bitCast(lparam);
     const value: u16 = @truncate(raw);
@@ -26,6 +29,8 @@ pub fn Gui(comptime config: Config) type {
         bits: []u32 = undefined,
 
         gui: ClapGui = undefined,
+
+        webview: Webview = undefined,
 
         const timer_id = 1;
         const timer_interval_ms = 16;
@@ -74,14 +79,14 @@ pub fn Gui(comptime config: Config) type {
             _ = c.SetWindowLongPtrA(@ptrCast(self.window), 0, @intCast(@intFromPtr(self)));
 
             // Start timer
-            _ = c.SetTimer(
-                @ptrCast(self.window),
-                timer_id,
-                timer_interval_ms,
-                null,
-            );
+            // _ = c.SetTimer(
+            //     @ptrCast(self.window),
+            //     timer_id,
+            //     timer_interval_ms,
+            //     null,
+            // );
 
-            self.repaint(true);
+            // self.repaint(true);
             return self;
         }
 
@@ -89,6 +94,7 @@ pub fn Gui(comptime config: Config) type {
             _ = c.KillTimer(@ptrCast(self.window), timer_id);
             _ = c.DestroyWindow(@ptrCast(self.window));
 
+            self.webview.deinit();
             self.gui.deinit();
 
             allocator.free(self.bits);
@@ -115,10 +121,27 @@ pub fn Gui(comptime config: Config) type {
                 @ptrCast(self.window),
                 if (is_visible) 5 else 0,
             );
+
+            if (is_visible) {
+                var rect: c.RECT = undefined;
+                _ = c.GetClientRect(self.window, &rect);
+
+                logging.debugPrint(
+                    "Parent size: {} x {}\n",
+                    .{
+                        rect.right - rect.left,
+                        rect.bottom - rect.top,
+                    },
+                );
+
+                self.webview = Webview.init(self.window) catch @panic("Uh oh");
+                self.webview.resize(self.window);
+            }
         }
 
         pub fn repaint(self: *@This(), internal: bool) void {
-            if (internal) self.gui.paint(self.bits);
+            _ = internal;
+            // if (internal) self.gui.paint(self.bits);
             _ = c.RedrawWindow(@ptrCast(self.window), null, null, c.RDW_INVALIDATE);
         }
 
@@ -131,65 +154,70 @@ pub fn Gui(comptime config: Config) type {
 
             const self = self_maybe.?;
             const width, const height = self.gui.getSize();
+            _ = width;
+            _ = height;
 
             switch (message) {
-                c.WM_PAINT => {
-                    var paint: c.PAINTSTRUCT = undefined;
-                    const dc = c.BeginPaint(window, &paint);
-                    var info = std.mem.zeroes(c.BITMAPINFO);
+                // c.WM_PAINT => {
+                //     var paint: c.PAINTSTRUCT = undefined;
+                //     const dc = c.BeginPaint(window, &paint);
+                //     var info = std.mem.zeroes(c.BITMAPINFO);
 
-                    info.bmiHeader = .{
-                        .biSize = @sizeOf(c.BITMAPINFOHEADER),
-                        .biWidth = @intCast(width),
-                        .biHeight = -@as(c_long, @intCast(height)),
-                        .biPlanes = 1,
-                        .biBitCount = 32,
-                        .biCompression = c.BI_RGB,
-                        .biSizeImage = 0,
-                        .biXPelsPerMeter = 0,
-                        .biYPelsPerMeter = 0,
-                        .biClrUsed = 0,
-                        .biClrImportant = 0,
-                    };
+                //     info.bmiHeader = .{
+                //         .biSize = @sizeOf(c.BITMAPINFOHEADER),
+                //         .biWidth = @intCast(width),
+                //         .biHeight = -@as(c_long, @intCast(height)),
+                //         .biPlanes = 1,
+                //         .biBitCount = 32,
+                //         .biCompression = c.BI_RGB,
+                //         .biSizeImage = 0,
+                //         .biXPelsPerMeter = 0,
+                //         .biYPelsPerMeter = 0,
+                //         .biClrUsed = 0,
+                //         .biClrImportant = 0,
+                //     };
 
-                    _ = c.StretchDIBits(
-                        dc,
-                        0,
-                        0,
-                        @intCast(width),
-                        @intCast(height),
-                        0,
-                        0,
-                        @intCast(width),
-                        @intCast(height),
-                        self.bits.ptr,
-                        &info,
-                        c.DIB_RGB_COLORS,
-                        c.SRCCOPY,
-                    );
+                //     _ = c.StretchDIBits(
+                //         dc,
+                //         0,
+                //         0,
+                //         @intCast(width),
+                //         @intCast(height),
+                //         0,
+                //         0,
+                //         @intCast(width),
+                //         @intCast(height),
+                //         self.bits.ptr,
+                //         &info,
+                //         c.DIB_RGB_COLORS,
+                //         c.SRCCOPY,
+                //     );
 
-                    _ = c.EndPaint(window, &paint);
-                },
-                c.WM_MOUSEMOVE => {
-                    self.gui.handleMouseMove(getXFromLParam(l_param), getYFromLParam(l_param));
-                    self.repaint(true);
-                },
-                c.WM_LBUTTONDOWN => {
-                    _ = c.SetCapture(window);
-                    self.gui.handleMouseDown(getXFromLParam(l_param), getYFromLParam(l_param));
-                    self.repaint(true);
-                },
-                c.WM_LBUTTONUP => {
-                    _ = c.ReleaseCapture();
-                    self.gui.handleMouseUp();
-                    self.repaint(true);
-                },
-                c.WM_TIMER => {
-                    if (w_param == timer_id) {
-                        if (self.gui.haveAnyParamsChanged()) {
-                            self.repaint(true);
-                        }
-                    }
+                //     _ = c.EndPaint(window, &paint);
+                // },
+                // c.WM_MOUSEMOVE => {
+                //     self.gui.handleMouseMove(getXFromLParam(l_param), getYFromLParam(l_param));
+                //     self.repaint(true);
+                // },
+                // c.WM_LBUTTONDOWN => {
+                //     _ = c.SetCapture(window);
+                //     self.gui.handleMouseDown(getXFromLParam(l_param), getYFromLParam(l_param));
+                //     self.repaint(true);
+                // },
+                // c.WM_LBUTTONUP => {
+                //     _ = c.ReleaseCapture();
+                //     self.gui.handleMouseUp();
+                //     self.repaint(true);
+                // },
+                // c.WM_TIMER => {
+                //     if (w_param == timer_id) {
+                //         if (self.gui.haveAnyParamsChanged()) {
+                //             self.repaint(true);
+                //         }
+                //     }
+                // },
+                c.WM_SIZE => {
+                    self.webview.resize(window);
                 },
                 else => return c.DefWindowProcA(window, message, w_param, l_param),
             }

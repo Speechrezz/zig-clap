@@ -1,7 +1,8 @@
 #pragma once
 
 #include <stdlib.h>
-#include <clap/clap.h>
+#include <clap.h>
+#include <webview/webview.h>
 
 #ifdef _WIN32
     #define WIN32_LEAN_AND_MEAN

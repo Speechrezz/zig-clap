@@ -36,6 +36,10 @@
             .url = "git+https://codeberg.org/ziglang/translate-c?ref=zig-0.17.x#cfac21f3199b2b02ce3fd7db652aa456421fe4ab",
             .hash = "translate_c-2.0.2-Q_BUWvBNBwDnyehSiuAJmdFcMYHYGA-Jc3KiYdrV2Dqx",
         },
+        .webview = .{
+            .url = "git+https://github.com/webview/webview?ref=0.12.0#3ab4b5d722438fc8a13e6ca830c5e2372d19a01d",
+            .hash = "N-V-__8AAApvCAAAytQB_cgXXByCvjipBvDqPIqeKoXyZw5c",
+        },
     },
     .paths = .{
         "build.zig",
