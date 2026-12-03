@@ -1,6 +1,8 @@
 const std = @import("std");
 const c = @import("c");
 
+const html = @embedFile("test.html");
+
 handle: c.webview_t,
 
 pub fn init(parent: ?*anyopaque) !@This() {
@@ -9,10 +11,7 @@ pub fn init(parent: ?*anyopaque) !@This() {
     if (view == null)
         return error.WebViewCreationFailed;
 
-    const result = c.webview_set_html(
-        view,
-        "<html style=\"background-color: white;\"><body><h1>Hello from Zig!</h1></body></html>",
-    );
+    const result = c.webview_set_html(view, html);
 
     if (result != c.WEBVIEW_ERROR_OK) {
         _ = c.webview_destroy(view);
