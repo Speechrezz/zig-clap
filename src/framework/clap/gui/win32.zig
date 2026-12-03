@@ -2,8 +2,6 @@ const std = @import("std");
 const windows = std.os.windows;
 const c = @import("c");
 const Config = @import("../Config.zig");
-
-const logging = @import("../../logging/logging.zig");
 const Webview = @import("../../core/webview/Webview.zig");
 
 fn getXFromLParam(lparam: c.LPARAM) i32 {
@@ -87,6 +85,9 @@ pub fn Gui(comptime config: Config) type {
             // );
 
             // self.repaint(true);
+
+            self.webview = try .init(self.window);
+
             return self;
         }
 
@@ -123,18 +124,6 @@ pub fn Gui(comptime config: Config) type {
             );
 
             if (is_visible) {
-                var rect: c.RECT = undefined;
-                _ = c.GetClientRect(self.window, &rect);
-
-                logging.debugPrint(
-                    "Parent size: {} x {}\n",
-                    .{
-                        rect.right - rect.left,
-                        rect.bottom - rect.top,
-                    },
-                );
-
-                self.webview = Webview.init(self.window) catch @panic("Uh oh");
                 self.webview.resize(self.window);
             }
         }
