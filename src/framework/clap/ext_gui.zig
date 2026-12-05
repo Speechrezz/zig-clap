@@ -122,7 +122,7 @@ pub fn ExtGui(comptime config: Config) type {
             return true;
         }
 
-        // Timer extension
+        // Timer extension (only works on Linux... sometimes)
 
         pub const timer_ext: c.clap_plugin_timer_support_t = .{
             .on_timer = onTimer,
@@ -132,9 +132,8 @@ pub fn ExtGui(comptime config: Config) type {
             _ = timer_id;
             const plugin: *ClapProcessor = @ptrCast(@alignCast(clap_plugin.*.plugin_data));
 
-            const have_param_values_changed = true; // TODO
-            if (plugin.gui != null and have_param_values_changed) {
-                plugin.gui.?.repaint(true);
+            if (plugin.gui) |gui| {
+                gui.timerCallback();
             }
         }
     };

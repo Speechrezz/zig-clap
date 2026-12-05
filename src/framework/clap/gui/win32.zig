@@ -21,10 +21,7 @@ pub fn Gui(comptime config: Config) type {
     return struct {
         pub const API = c.CLAP_WINDOW_API_WIN32;
 
-        var global_open_gui_count: u32 = 0;
-
         window: ?windows.HWND = null,
-        bits: []u32 = undefined,
 
         gui: ClapGui = undefined,
 
@@ -37,25 +34,18 @@ pub fn Gui(comptime config: Config) type {
             const self = try allocator.create(@This());
             self.* = .{};
 
-            self.gui.init(allocator, io, host, processor);
-            const width, const height = self.gui.getSize();
+            const width: i32 = ClapGui.default_width;
+            const height: i32 = ClapGui.default_height;
 
-            // TODO: Put a mutex around this?
-            // TODO: Joe says if a window class is already registered and the same one is attempted
-            // to be registered again, then the function will fail and do nothing.
-            // TL;DR: There is no need to have a global count tracking the number of windows, as Windows
-            // will do this automatically
-            if (global_open_gui_count == 0) {
-                // Register the window class.
-                var window_class = std.mem.zeroes(c.WNDCLASSA);
-                window_class.lpfnWndProc = &windowsCallback;
-                window_class.cbWndExtra = @sizeOf(*@This());
-                window_class.lpszClassName = config.descriptor.id;
-                window_class.hCursor = c.LoadCursorA(null, 32512); // c.IDC_ARROW
-                window_class.style = c.CS_DBLCLKS;
-                _ = c.RegisterClassA(&window_class);
-            }
-            global_open_gui_count += 1;
+            // Register the window class. I believe that Windows will automatically keep track
+            // if this class is already registered and will prevent duplicates for us.
+            var window_class = std.mem.zeroes(c.WNDCLASSA);
+            window_class.lpfnWndProc = &windowsCallback;
+            window_class.cbWndExtra = @sizeOf(*@This());
+            window_class.lpszClassName = config.descriptor.id;
+            window_class.hCursor = c.LoadCursorA(null, 32512); // c.IDC_ARROW
+            window_class.style = c.CS_DBLCLKS;
+            _ = c.RegisterClassA(&window_class);
 
             self.window = @ptrCast(c.CreateWindowA(
                 config.descriptor.id,
@@ -63,30 +53,26 @@ pub fn Gui(comptime config: Config) type {
                 c.WS_CHILDWINDOW | c.WS_CLIPSIBLINGS,
                 c.CW_USEDEFAULT,
                 0,
-                @as(i32, @intCast(width)),
-                @as(i32, @intCast(height)),
+                width,
+                height,
                 c.GetDesktopWindow(),
                 null,
                 null,
                 null,
             ));
 
-            self.bits = try allocator.alloc(u32, 4 * width * height);
-            @memset(self.bits, 0);
+            self.webview = try .init(self.window);
+            self.gui.init(allocator, io, host, processor, &self.webview);
 
             _ = c.SetWindowLongPtrA(@ptrCast(self.window), 0, @intCast(@intFromPtr(self)));
 
             // Start timer
-            // _ = c.SetTimer(
-            //     @ptrCast(self.window),
-            //     timer_id,
-            //     timer_interval_ms,
-            //     null,
-            // );
-
-            // self.repaint(true);
-
-            self.webview = try .init(self.window);
+            _ = c.SetTimer(
+                @ptrCast(self.window),
+                timer_id,
+                timer_interval_ms,
+                null,
+            );
 
             return self;
         }
@@ -98,15 +84,11 @@ pub fn Gui(comptime config: Config) type {
             self.webview.deinit();
             self.gui.deinit();
 
-            allocator.free(self.bits);
-            allocator.destroy(self);
-
-            // TODO: `UnregisterClassA` will only succeed if all windows have already been closed,
+            // I believe `UnregisterClassA` will only succeed if all windows have already been closed,
             // so no need to track number of open windows, just unregister every time.
-            global_open_gui_count -= 1;
-            if (global_open_gui_count == 0) {
-                _ = c.UnregisterClassA(config.descriptor.id, null);
-            }
+            _ = c.UnregisterClassA(config.descriptor.id, null);
+
+            allocator.destroy(self);
         }
 
         pub fn setParent(self: *@This(), parent: *const c.clap_window_t) void {
@@ -128,12 +110,6 @@ pub fn Gui(comptime config: Config) type {
             }
         }
 
-        pub fn repaint(self: *@This(), internal: bool) void {
-            _ = internal;
-            // if (internal) self.gui.paint(self.bits);
-            _ = c.RedrawWindow(@ptrCast(self.window), null, null, c.RDW_INVALIDATE);
-        }
-
         fn windowsCallback(window: c.HWND, message: c.UINT, w_param: c.WPARAM, l_param: c.LPARAM) callconv(.winapi) c.LRESULT {
             const ptr: usize = @intCast(c.GetWindowLongPtrA(window, 0));
             const self_maybe: ?*@This() = @ptrFromInt(ptr);
@@ -147,71 +123,24 @@ pub fn Gui(comptime config: Config) type {
             _ = height;
 
             switch (message) {
-                // c.WM_PAINT => {
-                //     var paint: c.PAINTSTRUCT = undefined;
-                //     const dc = c.BeginPaint(window, &paint);
-                //     var info = std.mem.zeroes(c.BITMAPINFO);
-
-                //     info.bmiHeader = .{
-                //         .biSize = @sizeOf(c.BITMAPINFOHEADER),
-                //         .biWidth = @intCast(width),
-                //         .biHeight = -@as(c_long, @intCast(height)),
-                //         .biPlanes = 1,
-                //         .biBitCount = 32,
-                //         .biCompression = c.BI_RGB,
-                //         .biSizeImage = 0,
-                //         .biXPelsPerMeter = 0,
-                //         .biYPelsPerMeter = 0,
-                //         .biClrUsed = 0,
-                //         .biClrImportant = 0,
-                //     };
-
-                //     _ = c.StretchDIBits(
-                //         dc,
-                //         0,
-                //         0,
-                //         @intCast(width),
-                //         @intCast(height),
-                //         0,
-                //         0,
-                //         @intCast(width),
-                //         @intCast(height),
-                //         self.bits.ptr,
-                //         &info,
-                //         c.DIB_RGB_COLORS,
-                //         c.SRCCOPY,
-                //     );
-
-                //     _ = c.EndPaint(window, &paint);
-                // },
-                // c.WM_MOUSEMOVE => {
-                //     self.gui.handleMouseMove(getXFromLParam(l_param), getYFromLParam(l_param));
-                //     self.repaint(true);
-                // },
-                // c.WM_LBUTTONDOWN => {
-                //     _ = c.SetCapture(window);
-                //     self.gui.handleMouseDown(getXFromLParam(l_param), getYFromLParam(l_param));
-                //     self.repaint(true);
-                // },
-                // c.WM_LBUTTONUP => {
-                //     _ = c.ReleaseCapture();
-                //     self.gui.handleMouseUp();
-                //     self.repaint(true);
-                // },
-                // c.WM_TIMER => {
-                //     if (w_param == timer_id) {
-                //         if (self.gui.haveAnyParamsChanged()) {
-                //             self.repaint(true);
-                //         }
-                //     }
-                // },
+                c.WM_TIMER => {
+                    if (w_param == timer_id) {
+                        self.timerCallback();
+                    }
+                },
                 c.WM_SIZE => {
                     self.webview.resize(window);
                 },
-                else => return c.DefWindowProcA(window, message, w_param, l_param),
+                else => {
+                    return c.DefWindowProcA(window, message, w_param, l_param);
+                },
             }
 
             return 0;
+        }
+
+        pub fn timerCallback(self: *@This()) void {
+            self.gui.checkForParamChanges();
         }
     };
 }
