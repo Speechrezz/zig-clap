@@ -4,6 +4,7 @@ const Io = std.Io;
 const c = @import("c");
 const framework = @import("framework");
 const PluginProcessor = @import("PluginProcessor.zig");
+const PluginGui = @import("PluginGui.zig");
 
 pub fn main(init: std.process.Init) !void {
     // Prints to stderr, unbuffered, ignoring potential errors.
@@ -29,6 +30,7 @@ pub fn main(init: std.process.Init) !void {
 const Plugin = framework.ClapApi(
     .{
         .PluginProcessor = PluginProcessor,
+        .PluginGui = PluginGui,
         .descriptor = .{
             .id = "xynth.ZigClap",
             .name = "ZigClap",

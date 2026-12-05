@@ -1,9 +1,9 @@
 const std = @import("std");
 const c = @import("c");
 const c_str = @import("c_str.zig");
-const Config = @import("Config.zig");
+const PluginConfig = @import("../core/PluginConfig.zig");
 
-pub fn ExtGui(comptime config: Config) type {
+pub fn ExtGui(comptime config: PluginConfig) type {
     const ClapProcessor = @import("clap_processor.zig").ClapProcessor(config);
     const Gui = @import("gui/gui.zig").Gui(config);
 

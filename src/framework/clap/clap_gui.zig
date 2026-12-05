@@ -1,10 +1,10 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("c");
-const Config = @import("Config.zig");
+const PluginConfig = @import("../core/PluginConfig.zig");
 const Webview = @import("../core/webview/Webview.zig");
 
-pub fn ClapGui(comptime config: Config) type {
+pub fn ClapGui(comptime config: PluginConfig) type {
     return struct {
         pub const default_width = 800;
         pub const default_height = 600;
@@ -13,12 +13,12 @@ pub fn ClapGui(comptime config: Config) type {
         io: std.Io,
         host: *const c.clap_host_t,
         processor: *config.PluginProcessor,
-        webview: *Webview,
+        webview: Webview,
 
         width: u32 = default_width,
         height: u32 = default_height,
 
-        // gui: config.PluginGui,
+        gui: config.PluginGui = undefined,
 
         pub fn init(
             self: *@This(),
@@ -26,8 +26,8 @@ pub fn ClapGui(comptime config: Config) type {
             io: std.Io,
             host: *const c.clap_host_t,
             processor: *config.PluginProcessor,
-            webview: *Webview,
-        ) void {
+            webview: Webview,
+        ) !void {
             self.* = .{
                 .allocator = allocator,
                 .io = io,
@@ -35,11 +35,12 @@ pub fn ClapGui(comptime config: Config) type {
                 .processor = processor,
                 .webview = webview,
             };
+
+            try self.gui.init(allocator, io, processor, &self.webview);
         }
 
         pub fn deinit(self: *@This()) void {
-            _ = self;
-            // TODO:
+            self.gui.deinit(self.allocator);
         }
 
         pub fn checkForParamChanges(self: *@This()) void {

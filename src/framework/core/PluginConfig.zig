@@ -11,4 +11,5 @@ pub const Descriptor = struct {
 };
 
 PluginProcessor: type,
+PluginGui: type,
 descriptor: Descriptor,

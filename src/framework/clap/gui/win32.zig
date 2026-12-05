@@ -1,8 +1,8 @@
 const std = @import("std");
 const windows = std.os.windows;
 const c = @import("c");
-const Config = @import("../Config.zig");
-const Webview = @import("../../core/webview/Webview.zig");
+const PluginConfig = @import("../../core/PluginConfig.zig");
+const WebviewInstance = @import("../../core/webview/WebviewInstance.zig");
 
 fn getXFromLParam(lparam: c.LPARAM) i32 {
     const raw: usize = @bitCast(lparam);
@@ -15,7 +15,7 @@ fn getYFromLParam(lparam: c.LPARAM) i32 {
     return @as(i16, @bitCast(value));
 }
 
-pub fn Gui(comptime config: Config) type {
+pub fn Gui(comptime config: PluginConfig) type {
     const ClapGui = @import("../clap_gui.zig").ClapGui(config);
 
     return struct {
@@ -25,12 +25,17 @@ pub fn Gui(comptime config: Config) type {
 
         gui: ClapGui = undefined,
 
-        webview: Webview = undefined,
+        webview: WebviewInstance = undefined,
 
         const timer_id = 1;
         const timer_interval_ms = 16;
 
-        pub fn create(allocator: std.mem.Allocator, io: std.Io, host: *const c.clap_host_t, processor: *config.PluginProcessor) !*@This() {
+        pub fn create(
+            allocator: std.mem.Allocator,
+            io: std.Io,
+            host: *const c.clap_host_t,
+            processor: *config.PluginProcessor,
+        ) !*@This() {
             const self = try allocator.create(@This());
             self.* = .{};
 
@@ -62,7 +67,13 @@ pub fn Gui(comptime config: Config) type {
             ));
 
             self.webview = try .init(self.window);
-            self.gui.init(allocator, io, host, processor, &self.webview);
+            try self.gui.init(
+                allocator,
+                io,
+                host,
+                processor,
+                self.webview.getWebview(),
+            );
 
             _ = c.SetWindowLongPtrA(@ptrCast(self.window), 0, @intCast(@intFromPtr(self)));
 

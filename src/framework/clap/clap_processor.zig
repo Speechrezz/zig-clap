@@ -1,7 +1,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("c");
-const Config = @import("Config.zig");
+const PluginConfig = @import("../core/PluginConfig.zig");
 
 const audio = @import("../audio/audio.zig");
 const logging = @import("../logging/logging.zig");
@@ -18,7 +18,7 @@ const use_safe_allocator = switch (builtin.mode) {
     else => false,
 };
 
-pub fn ClapProcessor(comptime config: Config) type {
+pub fn ClapProcessor(comptime config: PluginConfig) type {
     const Gui = @import("gui/gui.zig").Gui(config);
 
     return struct {

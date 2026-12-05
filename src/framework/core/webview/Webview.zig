@@ -1,50 +1,24 @@
+// Exposes API to control the contents of the webview
+
 const std = @import("std");
 const c = @import("c");
 
-const html = @embedFile("test.html");
+pub const Error = error{
+    WebViewNavigationFailed,
+};
 
 handle: c.webview_t,
 
-pub fn init(parent: ?*anyopaque) !@This() {
-    const view = c.webview_create(1, parent);
-
-    if (view == null)
-        return error.WebViewCreationFailed;
-
-    const result = c.webview_set_html(view, html);
-
-    if (result != c.WEBVIEW_ERROR_OK) {
-        _ = c.webview_destroy(view);
-        return error.WebViewNavigationFailed;
-    }
-
+pub fn init(handle: c.webview_t) @This() {
     return .{
-        .handle = view,
+        .handle = handle,
     };
 }
 
-pub fn deinit(self: *@This()) void {
-    _ = c.webview_destroy(self.handle);
-}
+pub fn setHtml(self: *@This(), html: [:0]const u8) !void {
+    const result = c.webview_set_html(self.handle, html);
 
-pub fn resize(self: *@This(), parent: ?*anyopaque) void {
-    const widget = c.webview_get_native_handle(
-        self.handle,
-        c.WEBVIEW_NATIVE_HANDLE_KIND_UI_WIDGET,
-    );
-
-    if (widget == null) return;
-
-    var rect: c.RECT = undefined;
-    if (c.GetClientRect(parent, &rect) == 0) return;
-
-    _ = c.SetWindowPos(
-        @ptrCast(widget),
-        null,
-        0,
-        0,
-        rect.right - rect.left,
-        rect.bottom - rect.top,
-        c.SWP_NOZORDER | c.SWP_NOACTIVATE,
-    );
+    if (result != c.WEBVIEW_ERROR_OK) {
+        return Error.WebViewNavigationFailed;
+    }
 }

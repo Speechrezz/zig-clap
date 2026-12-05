@@ -10,7 +10,7 @@ const ExtParams = @import("ext_params.zig").ExtParams;
 const ExtState = @import("ext_state.zig").ExtState;
 const ExtGui = @import("ext_gui.zig").ExtGui;
 
-pub const Config = @import("Config.zig");
+pub const PluginConfig = @import("../core/PluginConfig.zig");
 
 const clap_version: c.clap_version_t = .{
     .major = c.CLAP_VERSION_MAJOR,
@@ -18,7 +18,7 @@ const clap_version: c.clap_version_t = .{
     .revision = c.CLAP_VERSION_REVISION,
 };
 
-pub fn ClapApi(comptime config: Config) type {
+pub fn ClapApi(comptime config: PluginConfig) type {
     const ClapProcessor = @import("clap_processor.zig").ClapProcessor(config);
 
     return struct {
